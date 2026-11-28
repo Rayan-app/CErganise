@@ -54,7 +54,10 @@ async function start(){
 }
 async function load(){
   const m=await sb.from("members").select("*");
-  S.M=m.data||[];me=S.M.find(x=>x.user_id===uid);
+  S.M=m.data||[];
+const mm=await sb.rpc("my_member");
+me=(mm.data&&mm.data[0])||S.M.find(x=>x.user_id===uid);
+if(me&&!S.M.find(x=>x.user_id===me.user_id))S.M.push(me);
   if(!me){return joinScreen()}
   const chef=me.role==="chef";
   const q=[sb.from("plats").select("*"),sb.from("planning").select("*"),sb.from("courses").select("*").order("id")];
