@@ -45,7 +45,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let uid,me,S={M:[],P:[],PL:{},C:[],T:[],K:{}},tab="plats",timer;
 
 async function start(){
-  if(SUPABASE_URL.startsWith("COLLE")){$("app").innerHTML='<div class="box">Configuration manquante : remplis SUPABASE_URL et SUPABASE_KEY dans index.html.</div>';return}
+  if(SUPABASE_URL.startsWith("COLLE")){$("app").innerHTML='<div class="box">Erreur de connexion : '+esc(r.error.message)+'</div>';return}
   let {data:{session}}=await sb.auth.getSession();
   if(!session){const r=await sb.auth.signInAnonymously();if(r.error){$("app").innerHTML='<div class="box">Active « Anonymous sign-ins » dans Supabase (Authentication &gt; Sign In / Providers).</div>';return}session=r.data.session}
   uid=session.user.id;
