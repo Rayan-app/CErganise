@@ -111,7 +111,7 @@ function cours(chef){return `<div class="box"><h2>Liste de courses collective</h
  <div class="row"><input id="ci" placeholder="Article (ex : pâtes 2 kg)" onkeydown="if(event.key==='Enter')addC()"><button class="btn" onclick="addC()">Ajouter</button></div>
  ${S.C.map(c=>`<div class="item ${c.done?"done":""}"><input type="checkbox" style="width:auto" ${c.done?"checked":""} onchange="toggleC(${c.id},this.checked)"><span class="t">${esc(c.txt)}</span>${chef?`<button class="x" onclick="del('courses','id',${c.id})">✕</button>`:""}</div>`).join("")||'<div class="note">Liste vide.</div>'}
  ${chef?'<div class="row"><button class="btn g" onclick="sb.from(\'courses\').delete().eq(\'done\',true).then(load)">Supprimer les articles cochés</button></div>':""}</div>`}
-async function savePlats(){const d1=$("p1").value.trim(),d2=$("p2").value.trim(),row={user_id:uid,name:me.name,d1,d2};await W(sb.from("plats").upsert(row),()=>{const i=S.P.findIndex(x=>x.user_id===uid);if(i<0)S.P.push(row);else S.P[i]=row})}
+async function addC(){const t=$("ci").value.trim();if(!t)return;$("ci").value="";await W(sb.from("courses").insert({txt:t}),()=>S.C.push({id:-Date.now(),txt:t,done:false}))}
 function tpl(){return `<div class="box"><h2>Templates chefs d’équipe</h2><div class="sub">Messages de base à copier en un clic.</div>
  <input id="tt" placeholder="Titre"><textarea id="tb" placeholder="Texte du message…" style="margin-top:8px"></textarea>
  <div class="row"><button class="btn" onclick="addT()">Enregistrer</button><button class="btn g" onclick="addDef()">Ajouter 3 modèles de départ</button></div></div>
