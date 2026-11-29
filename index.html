@@ -44,7 +44,8 @@ const $=id=>document.getElementById(id);
   async function W(p,local){if(local){local();render()}const r=await p;if(r.error)alert("Erreur : "+r.error.message);await load();return r}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let uid,me,S={M:[],P:[],PL:{},C:[],T:[],K:{}},tab="plats",timer;
-
+function toggleC(id,v){const c=S.C.find(x=>x.id===id);W(sb.from("courses").update({done:v}).eq("id",id),()=>{if(c)c.done=v})}
+function toggleK(k,v){W(sb.from("checklist").upsert({k,done:v}),()=>{S.K[k]=v})}
 async function start(){
   if(SUPABASE_URL.startsWith("COLLE")){$("app").innerHTML='<div class="box">Configuration manquante : remplis SUPABASE_URL et SUPABASE_KEY dans index.html.</div>';return}
   let {data:{session}}=await sb.auth.getSession();
@@ -108,7 +109,7 @@ function plan(chef){let h='<div class="box"><h2>Planning cuisine &amp; vaisselle
 async function setCell(k,v){v=v.trim();await W(v?sb.from("planning").upsert({k,v}):sb.from("planning").delete().eq("k",k))}
 function cours(chef){return `<div class="box"><h2>Liste de courses collective</h2><div class="sub">Drive le dimanche → paiement → envoi de l’IBAN.</div>
  <div class="row"><input id="ci" placeholder="Article (ex : pâtes 2 kg)" onkeydown="if(event.key==='Enter')addC()"><button class="btn" onclick="addC()">Ajouter</button></div>
- ${S.C.map(c=>`<div class="item ${c.done?"done":""}"><input type="checkbox" style="width:auto" ${c.done?"checked":""} onchange="sb.from('courses').update({done:this.checked}).eq('id',${c.id})"><span class="t">${esc(c.txt)}</span>${chef?`<button class="x" onclick="del('courses','id',${c.id})">✕</button>`:""}</div>`).join("")||'<div class="note">Liste vide.</div>'}
+ ${S.C.map(c=>`<div class="item ${c.done?"done":""}"><input type="checkbox" style="width:auto" ${c.done?"checked":""} onchange="toggleC(${c.id},this.checked)"><span class="t">${esc(c.txt)}</span>${chef?`<button class="x" onclick="del('courses','id',${c.id})">✕</button>`:""}</div>`).join("")||'<div class="note">Liste vide.</div>'}
  ${chef?'<div class="row"><button class="btn g" onclick="sb.from(\'courses\').delete().eq(\'done\',true).then(load)">Supprimer les articles cochés</button></div>':""}</div>`}
 async function savePlats(){const d1=$("p1").value.trim(),d2=$("p2").value.trim(),row={user_id:uid,name:me.name,d1,d2};await W(sb.from("plats").upsert(row),()=>{const i=S.P.findIndex(x=>x.user_id===uid);if(i<0)S.P.push(row);else S.P[i]=row})}
 function tpl(){return `<div class="box"><h2>Templates chefs d’équipe</h2><div class="sub">Messages de base à copier en un clic.</div>
@@ -118,7 +119,7 @@ function tpl(){return `<div class="box"><h2>Templates chefs d’équipe</h2><div
 async function addT(){const t=$("tt").value.trim(),b=$("tb").value.trim();if(t&&b)await W(sb.from("templates").insert({title:t,body:b}))}
 async function addDef(){await W(sb.from("templates").insert(DEFAULTS.map(([title,body])=>({title,body}))))}
 async function copyT(i,b){try{await navigator.clipboard.writeText(S.T[i].body);b.textContent="Copié ✓"}catch(e){b.textContent="Copie impossible"}setTimeout(()=>b.textContent="Copier",1500)}
-function chk(){let h='<div class="box"><h2>Checklist d’organisation</h2>';CHK.forEach(([g,it],gi)=>{h+=`<div class="grp">${g}</div>`+it.map((x,i)=>{const k=gi+"_"+i;return `<label class="item ${S.K[k]?"done":""}"><input type="checkbox" style="width:auto" ${S.K[k]?"checked":""} onchange="sb.from('checklist').upsert({k:'${k}',done:this.checked})"><span class="t">${esc(x)}</span></label>`}).join("")});
+function chk(){let h='<div class="box"><h2>Checklist d’organisation</h2>';CHK.forEach(([g,it],gi)=>{h+=`<div class="grp">${g}</div>`+it.map((x,i)=>{const k=gi+"_"+i;return `<label class="item ${S.K[k]?"done":""}"><input type="checkbox" style="width:auto" ${S.K[k]?"checked":""} onchange="toggleK('${k}',this.checked)"><span class="t">${esc(x)}</span></label>`}).join("")});
  return h+'<div class="row"><button class="btn g" onclick="if(confirm(\'Tout décocher ?\'))sb.from(\'checklist\').delete().neq(\'k\',\'\').then(load)">Remettre à zéro</button></div></div>'}
 function eq(){return `<div class="box"><h2>Équipe</h2><div class="sub">Pour retirer quelqu’un, clique sur ✕ (il devra ressaisir un code pour revenir).</div>${S.M.map(m=>`<div class="item"><span class="t"><b>${esc(m.name)}</b> · ${m.role==="chef"?"Chef":"Collab"}</span>${m.user_id!==uid?`<button class="x" onclick="del('members','user_id','${esc(m.user_id)}')">✕</button>`:""}</div>`).join("")}</div>`}
 async function del(t,col,v){await sb.from(t).delete().eq(col,v);load()}
