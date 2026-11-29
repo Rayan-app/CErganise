@@ -53,20 +53,23 @@ async function start(){
   await load();
   sb.channel("all").on("postgres_changes",{event:"*",schema:"public"},()=>{clearTimeout(timer);timer=setTimeout(load,300)}).subscribe();
 }
+let lastLoad=0;
 async function load(){
-  const m=await sb.from("members").select("*");
-  S.M=m.data||[];
-const mm=await sb.rpc("my_member");
-me=(mm.data&&mm.data[0])||S.M.find(x=>x.user_id===uid);
-if(me&&!S.M.find(x=>x.user_id===me.user_id))S.M.push(me);
-  if(!me){return joinScreen()}
-  const chef=me.role==="chef";
-  const q=[sb.from("plats").select("*"),sb.from("planning").select("*"),sb.from("courses").select("*").order("id")];
+  lastLoad=Date.now();
+  const chef=me&&me.role==="chef";
+  const q=[sb.from("members").select("*"),sb.rpc("my_member"),sb.from("plats").select("*"),sb.from("planning").select("*"),sb.from("courses").select("*").order("id")];
   if(chef)q.push(sb.from("templates").select("*").order("id"),sb.from("checklist").select("*"));
   const r=await Promise.all(q);
-  S.P=r[0].data||[];S.PL=Object.fromEntries((r[1].data||[]).map(x=>[x.k,x.v]));S.C=r[2].data||[];
-  if(chef){S.T=r[3].data||[];S.K=Object.fromEntries((r[4].data||[]).map(x=>[x.k,x.done]))}
-  if(!chef&&(tab==="tpl"||tab==="chk"))tab="plats";
+  S.M=r[0].data||[];
+  me=(r[1].data&&r[1].data[0])||S.M.find(x=>x.user_id===uid);
+  if(!me){return joinScreen()}
+  if(!S.M.find(x=>x.user_id===me.user_id))S.M.push(me);
+  S.P=r[2].data||[];S.PL=Object.fromEntries((r[3].data||[]).map(x=>[x.k,x.v]));S.C=r[4].data||[];
+  if(me.role==="chef"){
+    const x=r.length>5?[r[5],r[6]]:await Promise.all([sb.from("templates").select("*").order("id"),sb.from("checklist").select("*")]);
+    S.T=x[0].data||[];S.K=Object.fromEntries((x[1].data||[]).map(y=>[y.k,y.done]));
+  }
+  if(me.role!=="chef"&&(tab==="tpl"||tab==="chk"))tab="plats";
   render();
 }
 async function joinScreen(){
