@@ -41,7 +41,7 @@ const DEFAULTS=[["Message de création du groupe","Hello tout le monde ! 👋 Bi
 ["Speech nouveau arrivant","Bienvenue dans l’équipe ! On vit ensemble, on cuisine à tour de rôle, et chaque soir on fait 5-10 min de ménage collectif. N’hésite pas si tu as une question."],
 ["Infos à l’arrivée","Salut ! Voici les infos pour ton arrivée : adresse du logement, horaire du check-in, et la personne à contacter en cas de souci. À très vite !"]];
 const $=id=>document.getElementById(id);
-  async function W(p){const r=await p;if(r.error)alert("Erreur : "+r.error.message);await load();return r}
+  async function W(p,local){if(local){local();render()}const r=await p;if(r.error)alert("Erreur : "+r.error.message);await load();return r}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let uid,me,S={M:[],P:[],PL:{},C:[],T:[],K:{}},tab="plats",timer;
 
@@ -51,7 +51,7 @@ async function start(){
   if(!session){const r=await sb.auth.signInAnonymously();if(r.error){$("app").innerHTML='<div class="box">Erreur de connexion : '+esc(r.error.message)+'</div>';return}session=r.data.session}
   uid=session.user.id;
   await load();
-  sb.channel("all").on("postgres_changes",{event:"*",schema:"public"},()=>{clearTimeout(timer);timer=setTimeout(load,300)}).subscribe();
+  sb.channel("all").on("postgres_changes",{event:"*",schema:"public"},()=>{clearTimeout(timer);timer=setTimeout(()=>{if(Date.now()-lastLoad>1500)load()},400)}).subscribe();
 }
 let lastLoad=0;
 async function load(){
@@ -101,7 +101,7 @@ function plats(chef){const mine=S.P.find(x=>x.user_id===uid)||{};
  return `<div class="box"><h2>Nos idées de plats</h2><div class="sub">Chacun donne 2 plats qu’il aimerait cuisiner.</div>
  <div class="row"><input id="p1" placeholder="Plat 1" value="${esc(mine.d1)}"><input id="p2" placeholder="Plat 2" value="${esc(mine.d2)}"><button class="btn" onclick="savePlats()">Enregistrer</button></div>
  ${S.P.map(p=>`<div class="item"><div class="t"><b>${esc(nameOf(p.user_id))}</b> : ${esc([p.d1,p.d2].filter(Boolean).join(" · "))}</div>${chef?`<button class="x" onclick="del('plats','user_id','${esc(p.user_id)}')">✕</button>`:""}</div>`).join("")||'<div class="note">Rien pour l’instant.</div>'}</div>`}
-async function savePlats(){await W(sb.from("plats").upsert({user_id:uid,name:me.name,d1:$("p1").value.trim(),d2:$("p2").value.trim()}))}
+async function savePlats(){const d1=$("p1").value.trim(),d2=$("p2").value.trim(),row={user_id:uid,name:me.name,d1,d2};await W(sb.from("plats").upsert(row),()=>{const i=S.P.findIndex(x=>x.user_id===uid);if(i<0)S.P.push(row);else S.P[i]=row})}
 function plan(chef){let h='<div class="box"><h2>Planning cuisine &amp; vaisselle</h2><div class="sub">'+(chef?"Choisis ou écris un prénom, c’est enregistré tout seul.":"Rempli par les chefs d’équipe.")+'</div><datalist id="dl">'+S.M.map(m=>`<option value="${esc(m.name)}">`).join("")+'</datalist><div class="tbl"><table><tr><th></th>'+COLS.map(c=>`<th>${c[1]}</th>`).join("")+"</tr>";
  DAYS.forEach((d,i)=>{h+=`<tr><th>${d}</th>`+COLS.map(c=>{const k=i+"_"+c[0],v=S.PL[k]||"";return `<td>${chef?`<input list="dl" data-k="${k}" value="${esc(v)}" onchange="setCell('${k}',this.value)">`:`<span style="padding:6px;display:block">${esc(v)}</span>`}</td>`}).join("")+"</tr>"});
  return h+"</table></div></div>"}
@@ -110,7 +110,7 @@ function cours(chef){return `<div class="box"><h2>Liste de courses collective</h
  <div class="row"><input id="ci" placeholder="Article (ex : pâtes 2 kg)" onkeydown="if(event.key==='Enter')addC()"><button class="btn" onclick="addC()">Ajouter</button></div>
  ${S.C.map(c=>`<div class="item ${c.done?"done":""}"><input type="checkbox" style="width:auto" ${c.done?"checked":""} onchange="sb.from('courses').update({done:this.checked}).eq('id',${c.id})"><span class="t">${esc(c.txt)}</span>${chef?`<button class="x" onclick="del('courses','id',${c.id})">✕</button>`:""}</div>`).join("")||'<div class="note">Liste vide.</div>'}
  ${chef?'<div class="row"><button class="btn g" onclick="sb.from(\'courses\').delete().eq(\'done\',true).then(load)">Supprimer les articles cochés</button></div>':""}</div>`}
-async function addC(){const t=$("ci").value.trim();if(t)await W(sb.from("courses").insert({txt:t}))}
+async function savePlats(){const d1=$("p1").value.trim(),d2=$("p2").value.trim(),row={user_id:uid,name:me.name,d1,d2};await W(sb.from("plats").upsert(row),()=>{const i=S.P.findIndex(x=>x.user_id===uid);if(i<0)S.P.push(row);else S.P[i]=row})}
 function tpl(){return `<div class="box"><h2>Templates chefs d’équipe</h2><div class="sub">Messages de base à copier en un clic.</div>
  <input id="tt" placeholder="Titre"><textarea id="tb" placeholder="Texte du message…" style="margin-top:8px"></textarea>
  <div class="row"><button class="btn" onclick="addT()">Enregistrer</button><button class="btn g" onclick="addDef()">Ajouter 3 modèles de départ</button></div></div>
